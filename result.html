@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PORTATO — 결과 티켓</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* 최소한의 로컬 스타일 (프로젝트 전반 styles.css가 우선) */
+    :root { --ink:#ebfeb3; --bg:#3C6C71; }
+    html,body{height:100%;margin:0;padding:0;font-family:'Noto Serif KR',serif;background:var(--bg);color:var(--ink);}
+    .bg{position:fixed; inset:0; background:url("asset/background.png") center/cover no-repeat fixed; z-index:0; pointer-events:none;}
+    /* bgStack compatibility (radial과 동일 구조 유지) */
+    #bgStack{position:fixed; inset:0; z-index:0; pointer-events:none;}
+    #bgStack #bgLayer{position:absolute; inset:0; background:url("asset/background.png") center/cover no-repeat fixed;}
+    #bgStack #screenOverlay{position:absolute; inset:0; background: rgba(0,0,0,0.25); mix-blend-mode:multiply; }
+
+    .ui-root{position:relative; z-index:10; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:0; box-sizing:border-box;}
+    header.site-header{position:absolute; top:3vw; left:3vw; z-index:20;}
+    .logo-container{position:relative; width:12vw; height:auto;}
+    .logo-base{display:block;width:100%;height:auto;pointer-events:none;user-select:none;position:relative;}
+    .logo-top{display:block;width:100%;height:auto;pointer-events:none;user-select:none;position:absolute;top:0;left:0;z-index:2;}
+    main.app{flex:1; width:100%; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:1vw; padding:5vh 0 0 0; box-sizing:border-box; z-index:12;}
+
+    .title-box{background:rgba(60,108,113,0.3); border-radius:1.5vw; padding:1.5vw 2.5vw; margin-bottom:1.5vw; max-width:60vw; text-align:center;}
+    h2.result-title{margin:0; font-size:clamp(2.5vw,4vmin,3.5vw); color:var(--ink); text-align:center; font-weight:700;}
+    p.result-sub{margin:1vw 0 0; color:rgba(235,254,179,0.9); text-align:center; max-width:50vw; line-height:1.4; font-size:clamp(1.2vw,2vmin,1.8vw);}
+    
+
+    .ticket-wrap{position:relative; display:flex; align-items:center; justify-content:center; width:70vw; height:25vw;}
+    .ticket-line{ position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); width:160%; height:160%; pointer-events:none; z-index:8; opacity:1; object-fit:contain; }
+    .ticket-half{display:block; height:80%; object-fit:contain; user-select:none; -webkit-user-drag:none; z-index:9; position:relative;}
+    .ticket-content{position:absolute; inset:0; display:block; padding:0; pointer-events:none; z-index:15; overflow:hidden;}
+    .ticket-content img{max-height:6vw; max-width:10%; object-fit:contain; pointer-events:none; display:block;}
+
+    .ticket-footer{display:flex; gap:2vw; align-items:center; justify-content:center; margin-top:1.5vh; margin-bottom:1vh; z-index:12; position:relative;}
+    .ticket-footer img.btn-img{height:5vw; cursor:pointer; display:block;}
+
+    .controls { display:flex; gap:1.2vw; align-items:center; justify-content:center; margin-top:1.2vw; z-index:12;}
+    .controls a, .controls button { background:transparent; border:0; color:var(--ink); cursor:pointer; font-size:clamp(0.8vw,1.4vmin,1.2vw); padding:0.45vw 0.8vw; border-radius:0.8vw; }
+
+    footer.site-footer{position:fixed; bottom:2vh; left:50%; transform:translateX(-50%); font-size:1vw; opacity:.9; z-index:21; margin:0; color:var(--ink); text-align:center; font-family:'Noto Serif KR', serif;}
+
+    /* small screens */
+    @media (max-width:600px){
+      .ticket-half{height:25vw;}
+      .ticket-content img{max-height:8vw;}
+    }
+  </style>
+</head>
+<body>
+  <!-- 기존 radial 페이지와 동일한 배경/overlay 구조 유지 -->
+  <div id="bgStack" aria-hidden="true">
+    <div id="bgLayer"></div>
+    <div id="screenOverlay"></div>
+  </div>
+
+  <div class="ui-root">
+    <header class="site-header" role="banner">
+      <div class="logo-container" aria-hidden="true">
+        <img class="logo-base" src="asset/logobase.png" alt="PORTATO 로고 기본" />
+        <img class="logo-top"  src="asset/logotop.png"  alt="PORTATO 로고 상단" />
+      </div>
+    </header>
+
+    <main class="app" role="main">
+      <div class="title-box">
+      <h2 class="result-title">당신을 위한 포르타토 티켓이 발급되었습니다.</h2>
+      <p class="result-sub">
+        티켓을 사용하면 아카이빙 페이지에 당신의 선택이 저장됩니다.
+        티켓 이미지는 QR코드를 통해 저장할 수 있어요.
+      </p>
+      </div>
+
+      <!-- 티켓 영역 -->
+      <div class="ticket-wrap" id="ticketWrap" aria-hidden="false">
+        <img id="ticketLeft"  class="ticket-half" src="asset/ticketleft.svg"  alt="티켓 왼쪽" />
+        <img id="ticketRight" class="ticket-half" src="asset/ticketright.svg" alt="티켓 오른쪽" />
+        <img id="ticketLine"  class="ticket-line"  src="asset/ticketline.svg"  alt="" aria-hidden="true" />
+        <div class="ticket-content" id="ticketContent" aria-hidden="false">
+          <!-- 선택 항목 미리보기(작은 아이콘들) 삽입 - JavaScript로 동적 생성 -->
+          
+          <!-- 사용자 선택에 따른 동적 이미지 표시 영역 -->
+          <!-- JavaScript로 동적 생성됨 -->
+          
+          <!-- 사용자 선택에 따른 동적 이미지 표시 영역 -->
+          <!-- JavaScript로 동적 생성됨 -->
+        </div>
+      </div>
+
+      <!-- 버튼들 (이미지 버튼) -->
+      <div class="ticket-footer">
+        <img id="btnBack" class="btn-img" src="asset/back-btn.svg" alt="위치 초기화" title="위치 초기화" />
+        <img id="btnReselect" class="btn-img" src="asset/reselect-btn.svg" alt="다시 선택" title="다시 선택" />
+        <img id="btnUseTicket" class="btn-img" src="asset/useticket-btn.svg" alt="티켓 사용하기" title="티켓 사용하기" />
+      </div>
+
+      <!-- QR 및 상태 -->
+      <div class="controls" id="qrArea" aria-hidden="true" style="display:none;">
+        <div id="qrWrap" style="display:flex;flex-direction:column;align-items:center;gap:0.8vw;">
+          <img id="qrImg" alt="티켓 QR 코드" width="160" height="160" style="background:#fff;border-radius:0.8vw;"/>
+          <div style="font-size:clamp(0.7vw,1.2vmin,1vw);color:var(--ink);opacity:.95">QR을 스캔하면 티켓 이미지를 저장할 수 있습니다.</div>
+        </div>
+      </div>
+
+      <!-- 포르타토 추천 공연 -->
+      <div style="
+        background: linear-gradient(135deg, rgba(60,108,113,0.4) 0%, rgba(60,108,113,0.2) 100%);
+        border: 2px solid rgba(235,254,179,0.6);
+        border-radius: 20px 20px 5px 5px;
+        padding: 25px 30px;
+        width: 65%;
+        text-align: center;
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 19;
+        min-height: 80px;
+        display: block;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        backdrop-filter: blur(10px);
+      ">
+        <h3 style="
+          font-size: clamp(1.8vw, 3.2vmin, 2.5vw);
+          color: #ebfeb3;
+          font-weight: 600;
+          margin: 0;
+          text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+          letter-spacing: 0.5px;
+        ">포르타토 추천 공연</h3>
+        <div style="
+          width: 40px;
+          height: 3px;
+          background: linear-gradient(90deg, #ebfeb3, transparent);
+          margin: 10px auto 0 auto;
+        "></div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <small>© 2025 PORTATO</small>
+    </footer>
+  </div>
+
+<script>
+/*
+  result.html logic
+  - reads localStorage.portatoSelections (object)
+  - displays small preview images on ticket
+  - composes a PNG of the ticket by loading ticket left/right/line + preview images into canvas
+  - provides: download button (PNG), "use ticket" which saves to archive (localStorage), and shows QR image (Google Chart QR API)
+*/
+
+/* 기본 이미지 매핑: (프로젝트에 맞게 경로 조정 가능)
+   우선순위:
+    1) selections.images (이미 파일 URL 배열이 저장되어 있으면 그대로 사용)
+    2) 기본 매핑 IMG_MAP[group][value] -> asset/result-{group}-{value}.png (fallback)
+*/
+const IMG_MAP = {
+  place: {
+    field:  "asset/result/place_field.png",
+    forest: "asset/result/place_forest.png",
+    lake:   "asset/result/place_lake.png",
+    sea:    "asset/result/place_sea.png"
+  },
+  mood: {
+    classical:    "asset/result/mood_classical.png",
+    romantic:     "asset/result/mood_romantic.png",
+    impressionist:"asset/result/mood_impressionist.png",
+    neoclassical: "asset/result/mood_neoclassical.png"
+  },
+  flow: {
+    lie:     "asset/result/flow_lie.png",
+    sit:     "asset/result/flow_sit.png",
+    walk:    "asset/result/flow_walk.png",
+    scatter: "asset/result/flow_scatter.png"
+  },
+  extras: {
+    talk:       "asset/result/extras_talk.png",
+    tea:        "asset/result/extras_tea.png",
+    instrument: "asset/result/extras_instrument.png",
+    campfire:   "asset/result/extras_campfire.png"
+  }
+};
+
+const ticketLeftEl  = document.getElementById('ticketLeft');
+const ticketRightEl = document.getElementById('ticketRight');
+const ticketLineEl  = document.getElementById('ticketLine');
+const ticketContent  = document.getElementById('ticketContent');
+const btnBack = document.getElementById('btnBack');
+const btnReselect = document.getElementById('btnReselect');
+const btnUseTicket = document.getElementById('btnUseTicket');
+const btnDownload = document.getElementById('btnDownload');
+if (!btnDownload) {
+  console.warn('btnDownload 요소를 찾을 수 없습니다. 다운로드 기능을 건너뜁니다.');
+}
+const qrArea = document.getElementById('qrArea');
+const qrImg = document.getElementById('qrImg');
+
+const ARCHIVE_KEY = "portato_archive_v1";
+const SELECTION_KEY = "portatoSelections";
+
+/* selections 형식 예상:
+  {
+    place: "forest",
+    mood: "classical",
+    flow: "sit",
+    extras: "tea",
+    instruments: ["바이올린","첼로"],
+    // optional: images: ["asset/...", ...]  <-- 우선순위로 사용
+  }
+*/
+const selections = JSON.parse(localStorage.getItem(SELECTION_KEY) || "{}");
+
+// 디버깅: localStorage 전체 내용 확인
+console.log('=== localStorage 전체 내용 ===');
+for (let i = 0; i < localStorage.length; i++) {
+  const key = localStorage.key(i);
+  const value = localStorage.getItem(key);
+  console.log(`키: "${key}", 값:`, value);
+}
+
+console.log('=== portatoSelections 특별 확인 ===');
+const rawSelections = localStorage.getItem(SELECTION_KEY);
+console.log('원본 JSON 문자열:', rawSelections);
+console.log('파싱된 selections 객체:', selections);
+console.log('selections 타입:', typeof selections);
+console.log('selections 키들:', Object.keys(selections));
+
+// helper: 안전한 이미지 로드 (Image 객체 -> Promise)
+function loadImage(src){
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = ()=> resolve(img);
+    img.onerror = ()=> {
+      console.warn("이미지 로드 실패:", src);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+// 키워드별 이미지 매핑 (value 값을 키로 사용)
+const KEYWORD_IMAGES = {
+  // 장소 (place) - value: 영문 파일명
+  'lawn': { left: 'asset/result/left/Lawn.svg', right: 'asset/result/right/Lawn.svg' },
+  'forest': { left: 'asset/result/left/Forest.svg', right: 'asset/result/right/Forest.svg' },
+  'valley': { left: 'asset/result/left/Valley.svg', right: 'asset/result/right/Valley.svg' },
+  'sea': { left: 'asset/result/left/Sea.svg', right: 'asset/result/right/Sea.svg' },
+  
+  // 음악 스타일 (mood) - value: 영문 파일명
+  'baroque': { left: 'asset/result/left/Baroque.svg', right: 'asset/result/right/Baroque.svg' },
+  'romantic': { left: 'asset/result/left/Romanticism.svg', right: 'asset/result/right/Romanticism.svg' },
+  'impression': { left: 'asset/result/left/Impressionism.svg', right: 'asset/result/right/Impressionism.svg' },
+  'post': { left: 'asset/result/left/Postmodernism.svg', right: 'asset/result/right/Postmodernism.svg' },
+  
+  // 자세 (flow) - value: 영문 파일명
+  'recline': { left: 'asset/result/left/Recline.svg', right: 'asset/result/right/Recline.svg' },
+  'lounge': { left: 'asset/result/left/Lounge.svg', right: 'asset/result/right/Lounge.svg' },
+  'settle': { left: 'asset/result/left/Settle.svg', right: 'asset/result/right/Settle.svg' },
+  'wander': { left: 'asset/result/left/Wander.svg', right: 'asset/result/right/Wander.svg' },
+  
+  // 경험 (extras) - value: 영문 파일명
+  'dialogue': { left: 'asset/result/left/Dialogue.svg', right: 'asset/result/right/Dialogue.svg' },
+  'refresh': { left: 'asset/result/left/Treats.svg', right: 'asset/result/right/Treats.svg' },
+  'play': { left: 'asset/result/left/Playground.svg', right: 'asset/result/right/Playground.svg' },
+  'fire': { left: 'asset/result/left/Fireworks.svg', right: 'asset/result/right/Fireworks.svg' },
+  
+  // 악기 (instruments) - 한글명: 영문 파일명
+  '바이올린': { left: 'asset/radial/instrument/Vn.svg', right: 'asset/radial/instrument/Vn.svg' },
+  '비올라': { left: 'asset/radial/instrument/Vla.svg', right: 'asset/radial/instrument/Vla.svg' },
+  '첼로': { left: 'asset/radial/instrument/Vc.svg', right: 'asset/radial/instrument/Vc.svg' },
+  '트럼본': { left: 'asset/radial/instrument/Trb.svg', right: 'asset/radial/instrument/Trb.svg' },
+  '트럼펫': { left: 'asset/radial/instrument/Tp.svg', right: 'asset/radial/instrument/Tp.svg' },
+  '호른': { left: 'asset/radial/instrument/Hn.svg', right: 'asset/radial/instrument/Hn.svg' },
+  '플룻': { left: 'asset/radial/instrument/Fl.svg', right: 'asset/radial/instrument/Fl.svg' },
+  '클라리넷': { left: 'asset/radial/instrument/Cl.svg', right: 'asset/radial/instrument/Cl.svg' },
+  '콘트라베이스': { left: 'asset/radial/instrument/Cb.svg', right: 'asset/radial/instrument/Cb.svg' }
+};
+
+// build preview list (ticketContent)
+function buildPreview(){
+  console.log('========================================');
+  console.log('buildPreview() 함수 시작!');
+  console.log('========================================');
+  
+  ticketContent.innerHTML = "";
+  
+  // 디버깅: 전체 selections 구조 확인
+  console.log('=== 전체 selections 객체 ===', selections);
+  console.log('selections의 모든 키:', Object.keys(selections));
+  
+  // ticketContent 요소 확인
+  console.log('ticketContent 요소:', ticketContent);
+  console.log('ticketContent가 DOM에 존재:', !!ticketContent);
+  console.log('ticketContent 크기:', ticketContent.getBoundingClientRect());
+  
+  // 사용자 선택된 value 값들 가져오기
+  const selectedValues = [];
+  
+  // 각 단계별로 선택된 value 수집 (place, mood, flow, extras)
+  if (selections.place) selectedValues.push(selections.place);
+  if (selections.mood) selectedValues.push(selections.mood);
+  if (selections.flow) selectedValues.push(selections.flow);
+  if (selections.extras) selectedValues.push(selections.extras);
+  
+  // 악기 선택도 추가 (최대 3개)
+  if (selections.instruments && Array.isArray(selections.instruments)) {
+    selections.instruments.slice(0, 3).forEach(instrument => {
+      selectedValues.push(instrument);
+    });
+  }
+  
+  console.log('선택된 value 값들:', selectedValues);
+  
+  // 만약 선택값이 없다면 테스트용 값 추가
+  if (selectedValues.length === 0) {
+    console.warn('선택된 값이 없습니다. 테스트용 값을 사용합니다.');
+    selectedValues.push('lawn', 'baroque', 'recline', 'dialogue', '바이올린', '첼로');
+  }
+  
+  console.log('=== 선택된 값들 상세 분석 ===');
+  selectedValues.forEach((value, index) => {
+    const imageData = KEYWORD_IMAGES[value];
+    console.log(`${index + 1}. value: "${value}"`);
+    console.log(`   이미지 데이터:`, imageData);
+    if (imageData) {
+      console.log(`   Left 이미지 경로: ${imageData.left}`);
+      console.log(`   Right 이미지 경로: ${imageData.right}`);
+    } else {
+      console.log(`   ❌ 매핑된 이미지 데이터 없음!`);
+    }
+  });
+  
+  // 선택된 value에 해당하는 이미지들 로드
+  const imagePromises = selectedValues.map(value => {
+    const imageData = KEYWORD_IMAGES[value];
+    if (!imageData) {
+      console.warn('value에 해당하는 이미지 없음:', value);
+      return Promise.resolve(null);
+    }
+    
+    console.log(`value "${value}"에 대한 이미지 로드 시도:`, imageData);
+    
+    // left와 right 이미지 모두 로드
+    return Promise.all([
+      loadImage(imageData.left),
+      loadImage(imageData.right)
+    ]).then(([leftImg, rightImg]) => {
+      console.log(`value "${value}" 이미지 로드 결과:`, {
+        leftLoaded: !!leftImg,
+        rightLoaded: !!rightImg
+      });
+      if (leftImg && rightImg) {
+        return { value, leftImg, rightImg };
+      }
+      return null;
+    });
+  });
+  
+  return Promise.all(imagePromises).then(imageResults => {
+    console.log('모든 이미지 로드 완료:', imageResults);
+    const validResults = imageResults.filter(result => result !== null);
+    console.log('유효한 이미지 결과 개수:', validResults.length);
+    
+    // 티켓 컨텐츠 영역을 left/right로 나누기
+    const leftContainer = document.createElement('div');
+    const rightContainer = document.createElement('div');
+    
+    leftContainer.style.cssText = `
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1vw;
+      width: 50%;
+      height: 100%;
+      padding: 1vw;
+      position: relative;
+      z-index: 20;
+    `;
+    
+    rightContainer.style.cssText = `
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1vw;
+      width: 50%;
+      height: 100%;
+      padding: 1vw;
+      position: relative;
+      z-index: 20;
+    `;
+    
+    // 각 선택된 value의 이미지들을 해당 컨테이너에 추가
+    validResults.forEach((result, index) => {
+      console.log(`이미지 ${index + 1} 추가 중:`, result.value);
+      
+      // Left 이미지
+      const leftImg = result.leftImg.cloneNode();
+      leftImg.style.cssText = `
+        width: 8% !important;
+        height: 8% !important;
+        object-fit: contain;
+        display: block !important;
+        position: relative;
+        z-index: 100 !important;
+        margin: 0.5% !important;
+      `;
+      leftContainer.appendChild(leftImg);
+      console.log(`Left 이미지 추가 완료:`, leftImg);
+      
+      // Right 이미지
+      const rightImg = result.rightImg.cloneNode();
+      rightImg.style.cssText = `
+        width: 8% !important;
+        height: 8% !important;
+        object-fit: contain;
+        display: block !important;
+        position: relative;
+        z-index: 100 !important;
+        margin: 0.5% !important;
+      `;
+      rightContainer.appendChild(rightImg);
+      console.log(`Right 이미지 추가 완료:`, rightImg);
+    });
+    
+    
+    // 컨테이너들을 티켓 컨텐츠에 추가
+    ticketContent.appendChild(leftContainer);
+    ticketContent.appendChild(rightContainer);
+    
+    console.log('티켓 컨텐츠에 컨테이너 추가 완료');
+    console.log('leftContainer 자식 개수:', leftContainer.children.length);
+    console.log('rightContainer 자식 개수:', rightContainer.children.length);
+    console.log('ticketContent 자식 개수:', ticketContent.children.length);
+    console.log('유효한 결과 개수:', validResults.length);
+    
+    return validResults;
+  });
+}
+
+/* Render ticket as PNG by composing images onto canvas:
+   layout strategy:
+    - desired ticket height = ticketHalfHeight (we follow DOM height)
+    - load left/right images -> scale each to ticketHeight preserving aspect
+    - canvas width = leftW + rightW
+    - draw left at x=0, draw right at x=leftW
+    - draw ticketLine stretched to full width (if available) on top
+    - draw preview icons centered on the ticket content area (we simply draw them centered)
+*/
+async function composeTicketDataURL(){
+  // DOM sizes (ticket halves height controlled by CSS)
+  const ticketWrapRect = document.getElementById('ticketWrap').getBoundingClientRect();
+  const desiredHeight = Math.round(ticketWrapRect.height); // px
+
+  // load base images
+  const leftImg  = await loadImage(ticketLeftEl.src);
+  const rightImg = await loadImage(ticketRightEl.src);
+  const lineImg  = await loadImage(ticketLineEl.src);
+
+  if (!leftImg || !rightImg){
+    throw new Error("티켓 베이스 이미지 로드 실패");
+  }
+
+  // scale left/right preserving their aspect ratio to desiredHeight
+  const leftScale = desiredHeight / leftImg.naturalHeight;
+  const rightScale = desiredHeight / rightImg.naturalHeight;
+  const leftW = Math.round(leftImg.naturalWidth * leftScale);
+  const rightW = Math.round(rightImg.naturalWidth * rightScale);
+  const canvasW = leftW + rightW;
+  const canvasH = desiredHeight;
+
+  // prepare canvas
+  const cvs = document.createElement('canvas');
+  cvs.width = canvasW;
+  cvs.height = canvasH;
+  const ctx = cvs.getContext('2d');
+
+  // draw left & right
+  ctx.drawImage(leftImg, 0, 0, leftImg.naturalWidth, leftImg.naturalHeight, 0, 0, leftW, canvasH);
+  ctx.drawImage(rightImg, 0, 0, rightImg.naturalWidth, rightImg.naturalHeight, leftW, 0, rightW, canvasH);
+
+  // draw ticket line overlay stretched full width (optional)
+  if (lineImg){
+    // preserve aspect ratio but stretch width to canvasW, compute height preserving ratio
+    const lineScale = canvasW / lineImg.naturalWidth;
+    const lineH = Math.round(lineImg.naturalHeight * lineScale);
+    // center vertically (or fill full height if too tall)
+    const lineY = Math.round((canvasH - lineH)/2);
+    ctx.drawImage(lineImg, 0, 0, lineImg.naturalWidth, lineImg.naturalHeight, 0, lineY, canvasW, lineH);
+  }
+
+  // draw preview images centered within ticket content area
+  // get the preview images currently in ticketContent DOM (they are <img> nodes loaded earlier)
+  const previewNodes = Array.from(ticketContent.querySelectorAll('img'));
+  if (previewNodes.length){
+    // we draw up to 6 thumbnails in one row (auto scaled)
+    const thumbMaxH = Math.round(canvasH * 0.28); // thumbnail height relative to ticket
+    // compute total width of thumbs with small gap
+    const thumbGap = Math.round(12 * (canvasW / 800)); // scale gap lightly by canvas width
+    const thumbs = [];
+    for (let i=0;i<previewNodes.length;i++){
+      const node = previewNodes[i];
+      // ensure natural sizes are available by loading src
+      // but nodes are already loaded; use node.naturalWidth if present
+      const p = await loadImage(node.src);
+      if (p) thumbs.push(p);
+    }
+    // compute widths
+    const sizes = thumbs.map(p => {
+      const s = thumbMaxH / p.naturalHeight;
+      return { img: p, w: Math.round(p.naturalWidth * s), h: Math.round(p.naturalHeight * s) };
+    });
+    const totalWidth = sizes.reduce((s,v)=>s+v.w,0) + Math.max(0, (sizes.length-1)*thumbGap);
+    // starting x center
+    let startX = Math.round((canvasW - totalWidth)/2);
+    const y = Math.round((canvasH - thumbMaxH) / 2);
+    sizes.forEach(sz=>{
+      ctx.drawImage(sz.img, 0,0, sz.img.naturalWidth, sz.img.naturalHeight, startX, y, sz.w, sz.h);
+      startX += sz.w + thumbGap;
+    });
+  }
+
+  return cvs.toDataURL('image/png');
+}
+
+/* UI actions */
+
+// 🔄 위치 초기화 함수: 모든 드래그 가능한 이미지를 초기 위치로 복원
+function resetImagePositions() {
+  const draggableImages = document.querySelectorAll('.draggable-img');
+  console.log('🔄 이미지 위치 초기화 시작, 총 이미지 개수:', draggableImages.length);
+  
+  draggableImages.forEach((img, index) => {
+    const initialLeft = img.dataset.initialLeft;
+    const initialTop = img.dataset.initialTop;
+    
+    if (initialLeft && initialTop) {
+      img.style.left = initialLeft;
+      img.style.top = initialTop;
+      console.log(`✅ 이미지 ${index + 1} 초기 위치로 복원: left=${initialLeft}, top=${initialTop}`);
+    } else {
+      console.warn(`⚠️ 이미지 ${index + 1}에 초기 위치 데이터가 없습니다.`);
+    }
+  });
+  
+  console.log('✅ 모든 이미지 위치 초기화 완료');
+}
+
+// 위치 초기화 버튼 이벤트 리스너
+if (btnBack) {
+  btnBack.addEventListener('click', ()=> {
+    console.log('🔄 위치 초기화 버튼 클릭됨');
+    resetImagePositions();
+  });
+}
+
+btnReselect.addEventListener('click', ()=> {
+  // clear selections and return to index (or radial)
+  localStorage.removeItem(SELECTION_KEY);
+  localStorage.removeItem('portatoCurrentStep');
+  location.href = 'index.html';
+});
+
+btnUseTicket.addEventListener('click', async ()=> {
+  try {
+    btnUseTicket.disabled = true;
+    btnUseTicket.style.opacity = '.6';
+    const dataURL = await composeTicketDataURL();
+    // save to archive with metadata
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]'); } catch(e){ arr = []; }
+    const entry = { id:`ticket_${Date.now()}`, t:Date.now(), selections: selections || {}, img: dataURL };
+    arr.push(entry);
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(arr));
+    // show QR and download link
+    showQRForDataURL(dataURL);
+    // navigate to archive page after short confirmation (or simply go)
+    setTimeout(()=> { location.href = 'archive.html'; }, 700);
+  } catch(err){
+    console.error(err);
+    alert('티켓 생성에 실패했습니다. 콘솔을 확인하세요.');
+    btnUseTicket.disabled = false;
+    btnUseTicket.style.opacity = '1';
+  }
+});
+
+if (btnDownload) {
+  btnDownload.addEventListener('click', async ()=>{
+    try {
+      btnDownload.disabled = true;
+      const dataURL = await composeTicketDataURL();
+      const a = document.createElement('a');
+      a.href = dataURL;
+      a.download = `portato_ticket_${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      btnDownload.disabled = false;
+    } catch(e){
+      console.error(e);
+      alert('다운로드 실패');
+      btnDownload.disabled = false;
+    }
+  });
+}
+
+function showQRForDataURL(dataURL){
+  // use Google Chart API to render QR of the dataURL (note: dataURL can be long; using it directly may exceed length limits for very large images)
+  // better approach: store dataURL in archive and generate QR to a short URL — but here we encode the dataURI (may be long). We'll encode only a short JSON pointer if needed.
+  // We'll create a small object URL by saving dataURL in localStorage under a unique key and create a QR that references a tiny "viewer" page with that key as param.
+  const key = `portato_ticket_temp_${Date.now()}`;
+  try { localStorage.setItem(key, dataURL); } catch(e){ /* storage may be full */ }
+  // viewer.html?key=... is not implemented here; instead we'll encode a small viewer token using location origin + current path + '#ticket:' + key
+  const ticketPointer = `${location.origin}${location.pathname}#${key}`;
+  // Google Charts QR URL (size 160x160)
+  const qrSrc = `https://chart.googleapis.com/chart?cht=qr&chs=240x240&chl=${encodeURIComponent(ticketPointer)}`;
+  qrImg.src = qrSrc;
+  qrArea.style.display = 'flex';
+}
+
+/* main init */
+(async function init(){
+  try {
+    console.log('=== result.html 초기화 시작 ===');
+    console.log('ticketContent 요소:', ticketContent);
+    console.log('selections 객체:', selections);
+    
+  // build preview UI from selections
+    console.log('buildPreview() 함수 호출 시작');
+  const loaded = await buildPreview();
+    console.log('buildPreview() 함수 완료, 결과:', loaded);
+  } catch (error) {
+    console.error('❌ 초기화 중 오류 발생:', error);
+    console.error('오류 스택:', error.stack);
+  }
+
+  // fallback 메시지 비활성화 (이미지 표시를 위해)
+  console.log('fallback 메시지 비활성화 - 이미지 표시 우선');
+  
+  // 사용자 선택 데이터 확인 및 로그
+  console.log('=== 사용자 선택 데이터 확인 ===');
+  console.log('전체 selections:', selections);
+  console.log('selections.place:', selections.place);
+  console.log('selections.mood:', selections.mood);
+  console.log('selections.flow:', selections.flow);
+  console.log('selections.extras:', selections.extras);
+  console.log('selections.instruments:', selections.instruments);
+  
+  // 선택된 값들 수집
+  const selectedValues = [];
+  if (selections.place) selectedValues.push(selections.place);
+  if (selections.mood) selectedValues.push(selections.mood);
+  if (selections.flow) selectedValues.push(selections.flow);
+  if (selections.extras) selectedValues.push(selections.extras);
+  if (selections.instruments && Array.isArray(selections.instruments)) {
+    selectedValues.push(...selections.instruments.slice(0, 3));
+  }
+  
+  console.log('최종 선택된 값들:', selectedValues);
+  
+  // ticketContent 요소 존재 확인
+  console.log('=== ticketContent 요소 확인 ===');
+  console.log('ticketContent 요소:', ticketContent);
+  console.log('ticketContent 존재 여부:', !!ticketContent);
+  if (ticketContent) {
+    console.log('ticketContent 현재 innerHTML:', ticketContent.innerHTML);
+    console.log('ticketContent 스타일:', window.getComputedStyle(ticketContent));
+  }
+  
+  // 사용자 선택에 따른 실제 이미지 표시
+  console.log('=== 사용자 선택에 따른 실제 이미지 표시 시작 ===');
+  
+  // ========================================
+  // 📍 개별 이미지 위치 설정 (티켓 기준 %)
+  // ========================================
+  const IMAGE_POSITIONS = {
+    // 왼쪽 이미지들 (각각 개별 설정) - 첫 번째 이미지 기준으로 간격 0 (가로로 붙여서 배치)
+    left: [
+      { x: 20, y: 40 },  // 1번째 이미지 (기준점)
+      { x: 28, y: 40 },  // 2번째 이미지 (첫 번째 바로 옆, 약간의 간격)
+      { x: 36, y: 40 },  // 3번째 이미지
+      { x: 44, y: 40 },  // 4번째 이미지
+      { x: 52, y: 40 },  // 5번째 이미지
+      { x: 60, y: 40 },  // 6번째 이미지
+      { x: 68, y: 40 }   // 7번째 이미지
+    ],
+    
+    // 오른쪽 이미지들 (각각 개별 설정) - width 제거하여 SVG 원본 크기 사용
+    right: [
+      { x: 15, y: 25 },   // 1번째 이미지
+      { x: 5, y: 25 },   // 2번째 이미지
+      { x: 15, y: 50 },   // 3번째 이미지
+      { x: 5, y: 50 },   // 4번째 이미지
+      { x: 20, y: 60 },   // 5번째 이미지
+      { x: 15, y: 60 },   // 6번째 이미지
+      { x: 10, y: 60 }   // 7번째 이미지
+    ]
+  };
+  
+  // 사용자 선택에 따른 텍스트 생성 함수
+  function generateUserText() {
+    const placeLabels = {
+      'lawn': '잔디밭',
+      'forest': '숲속',
+      'valley': '계곡',
+      'sea': '바닷가'
+    };
+    
+    const moodLabels = {
+      'baroque': '정교한 선율',
+      'romantic': '강렬한 감정',
+      'impression': '몽환적 음색',
+      'post': '자유로운 형식'
+    };
+    
+    const flowLabels = {
+      'recline': '편안히 누워',
+      'lounge': '자유롭게 앉아',
+      'settle': '좌석에서 몰입',
+      'wander': '가볍게 돌아다니며'
+    };
+    
+    const extrasLabels = {
+      'dialogue': '연주자와 대화',
+      'refresh': '다과 시간',
+      'play': '음악 플레이존',
+      'fire': '불빛 마당'
+    };
+    
+    // 선택된 값들 가져오기
+    const place = placeLabels[selections.place] || '선택된 장소';
+    const mood = moodLabels[selections.mood] || '선택된 무드';
+    const flow = flowLabels[selections.flow] || '선택된 자세';
+    const extras = extrasLabels[selections.extras] || '선택된 경험';
+    
+    // 악기들 가져오기 및 조사 처리
+    const instruments = selections.instruments || [];
+    
+    function getKoreanParticle(word) {
+      const lastChar = word[word.length - 1];
+      const hasBatchim = (lastChar.charCodeAt(0) - 0xAC00) % 28 !== 0;
+      return hasBatchim ? '이' : '가';
+    }
+    
+    // 조사 자동 선택 함수들
+    function getEseParticle(word) {
+      const lastChar = word[word.length - 1];
+      const hasBatchim = (lastChar.charCodeAt(0) - 0xAC00) % 28 !== 0;
+      return hasBatchim ? '에서' : '에서'; // '에서'는 받침 유무와 관계없이 동일
+    }
+    
+    function getEulParticle(word) {
+      const lastChar = word[word.length - 1];
+      const hasBatchim = (lastChar.charCodeAt(0) - 0xAC00) % 28 !== 0;
+      return hasBatchim ? '을' : '를';
+    }
+    
+    function getRoParticle(word) {
+      const lastChar = word[word.length - 1];
+      const hasBatchim = (lastChar.charCodeAt(0) - 0xAC00) % 28 !== 0;
+      return hasBatchim ? '로' : '으로';
+    }
+    
+    let instrumentText;
+    let particle;
+    
+    if (instruments.length > 0) {
+      if (instruments.length === 1) {
+        // 악기가 하나일 때
+        instrumentText = instruments[0];
+        particle = getKoreanParticle(instruments[0]);
+      } else {
+        // 악기가 여러 개일 때는 마지막 악기에만 조사 적용
+        const lastInstrument = instruments[instruments.length - 1];
+        const otherInstruments = instruments.slice(0, -1);
+        particle = getKoreanParticle(lastInstrument);
+        instrumentText = otherInstruments.join(' ') + ' ' + lastInstrument;
+      }
+    } else {
+      instrumentText = '선택된 악기';
+      particle = '가';
+    }
+    
+    // ========================================
+    // 📍 티켓 정보 텍스트 생성
+    // ========================================
+    function generateTicketInfo() {
+      // 각 사분면 선택의 영어 이니셜 매핑
+      const initialsMap = {
+        // Place
+        'lawn': 'L',
+        'forest': 'F', 
+        'valley': 'V',
+        'sea': 'S',
+        
+        // Mood
+        'baroque': 'B',
+        'romantic': 'R',
+        'impression': 'I', 
+        'post': 'P',
+        
+        // Flow
+        'recline': 'R',
+        'lounge': 'L',
+        'settle': 'S',
+        'wander': 'W',
+        
+        // Extras
+        'dialogue': 'D',
+        'refresh': 'R',
+        'play': 'P',
+        'fire': 'F'
+      };
+      
+      // 장소 영어명 매핑
+      const placeEnglishMap = {
+        'lawn': 'Lawn',
+        'forest': 'Forest',
+        'valley': 'Valley', 
+        'sea': 'Sea'
+      };
+      
+      // 현재 날짜/시간 생성
+      const now = new Date();
+      const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '/');
+      const timeStr = now.toTimeString().slice(0, 5);
+      
+      // 이니셜 조합
+      const initials = [
+        initialsMap[selections.place] || 'X',
+        initialsMap[selections.mood] || 'X', 
+        initialsMap[selections.flow] || 'X',
+        initialsMap[selections.extras] || 'X'
+      ].join('');
+      
+      const placeEnglish = placeEnglishMap[selections.place] || 'Unknown';
+      
+      // Stage 이름 길이 계산 (대략적인 길이)
+      const stageName = `포르타토 ${initials} Stage`;
+      const stageNameLength = stageName.length;
+      
+      // 날짜/시간 길이 계산
+      const dateTimeBase = `${dateStr} — ${timeStr}`;
+      const dateTimeLength = dateTimeBase.length;
+      
+      return {
+        stageName: stageName,
+        dateTime: `${dateStr}&nbsp;&nbsp;&nbsp;—&nbsp;&nbsp;&nbsp;${timeStr}`,
+        location: `In ${placeEnglish}.`
+      };
+    }
+    
+    // ========================================
+    // 📍 각 줄별 개별 위치 설정 (티켓 기준 %)
+    // ========================================
+    const TEXT_LINES = [
+      { x: 5, y: 60, width: 80, fontSize: 'clamp(1.2vw, 2.2vmin, 1.8vw)' }, // 1번째 줄
+      { x: 10, y: 65, width: 80, fontSize: 'clamp(1.2vw, 2.2vmin, 1.8vw)' }, // 2번째 줄
+      { x: 15, y: 70, width: 80, fontSize: 'clamp(1.2vw, 2.2vmin, 1.8vw)' }, // 3번째 줄
+      { x: 20, y: 75, width: 80, fontSize: 'clamp(1.2vw, 2.2vmin, 1.8vw)' }, // 4번째 줄
+      { x: 25, y: 80, width: 80, fontSize: 'clamp(1.2vw, 2.2vmin, 1.8vw)' }  // 5번째 줄
+    ];
+    
+    // ========================================
+    // 📍 티켓 정보 각 줄별 개별 위치 설정 (티켓 기준 %)
+    // ========================================
+    const TICKET_INFO_LINES = [
+      { x: 55, y: 70, fontSize: 'clamp(1.0vw, 1.8vmin, 1.5vw)' }, // 1번째 줄: Stage 이름
+      { x: 55, y: 75, fontSize: 'clamp(1.0vw, 1.8vmin, 1.5vw)' }, // 2번째 줄: 날짜/시간
+      { x: 55, y: 80, fontSize: 'clamp(1.0vw, 1.8vmin, 1.5vw)' }  // 3번째 줄: 장소
+    ];
+    
+    // ========================================
+    // 📍 오른쪽 티켓 정보 위치 설정 (90도 회전, 픽셀 간격 계산)
+    // ========================================
+    // 왼쪽 티켓: y축 간격 5% = 실제 픽셀 간격 계산
+    // 티켓 높이 기준으로 5% = 실제 픽셀 간격
+    // 이 간격을 오른쪽 티켓의 x축에 적용
+    const TICKET_INFO_RIGHT_LINES = [
+      { x: 97, y: 10, fontSize: 'clamp(1.0vw, 1.8vmin, 1.5vw)' }, // 1번째 줄: Stage 이름
+      { x: 95.5, y: 10, fontSize: 'clamp(1.0vw, 1.8vmin, 1.5vw)' }, // 2번째 줄: 날짜/시간
+      { x: 94, y: 10, fontSize: 'clamp(1.0vw, 1.8vmin, 1.5vw)' }  // 3번째 줄: 장소
+    ];
+    
+    // ========================================
+    // 📍 오른쪽 티켓 한국어 텍스트 위치 설정 (각 줄별 개별 설정)
+    // ========================================
+    const KOREAN_TEXT_RIGHT_LINES = [
+      { x: 83, y: 16, fontSize: '14px' }, // 1번째 줄: 장소
+      { x: 83.5, y: 20, fontSize: '14px' }, // 2번째 줄: 무드
+      { x: 84, y: 24, fontSize: '14px' }, // 3번째 줄: 자세
+      { x: 84.5, y: 28, fontSize: '14px' }  // 4번째 줄: 경험
+    ];
+    
+    // 티켓 정보 생성
+    const ticketInfo = generateTicketInfo();
+    
+    // 조사 매핑으로 처리
+    const placeEse = '에서';  // 모든 장소는 '에서' 사용
+    
+    // 무드 조사 매핑
+    const moodEulMap = {
+      '정교한 선율': '을',
+      '강렬한 감정': '을', 
+      '몽환적 음색': '을',
+      '자유로운 형식': '을'
+    };
+    const moodEul = moodEulMap[mood] || '을';
+    
+    // 자세 조사 매핑 (특별 처리)
+    const flowMap = {
+      '편안히 누워': '',
+      '자유롭게 앉아': '',
+      '좌석에서 몰입': '해 ',
+      '가볍게 돌아다니며': ''
+    };
+    const flowSuffix = flowMap[flow] || '';
+    
+    // 경험 조사 매핑
+    const extrasRoMap = {
+      '연주자와 대화': '로',
+      '다과 시간': '으로',
+      '음악 플레이존': '으로',
+      '불빛 마당': '으로'
+    };
+    const extrasRo = extrasRoMap[extras] || '으로';
+    
+    // 각 줄별 텍스트 생성
+    const textHTML = `
+      <div style="
+        position: absolute;
+        left: ${TEXT_LINES[0].x}%;
+        top: ${TEXT_LINES[0].y}%;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TEXT_LINES[0].fontSize};
+        color: #2d5a5f;
+        z-index: 150;
+        max-width: ${TEXT_LINES[0].width}%;
+      ">
+        '<span style="font-weight: 600; color: #1e4a4d;">${place}</span>' ${placeEse},
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TEXT_LINES[1].x}%;
+        top: ${TEXT_LINES[1].y}%;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TEXT_LINES[1].fontSize};
+        color: #2d5a5f;
+        z-index: 150;
+        max-width: ${TEXT_LINES[1].width}%;
+      ">
+        '<span style="font-weight: 600; color: #1e4a4d;">${mood}</span>' ${moodEul},
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TEXT_LINES[2].x}%;
+        top: ${TEXT_LINES[2].y}%;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TEXT_LINES[2].fontSize};
+        color: #2d5a5f;
+        z-index: 150;
+        max-width: ${TEXT_LINES[2].width}%;
+      ">
+        '<span style="font-weight: 600; color: #1e4a4d;">${flow}</span>' ${flowSuffix}즐깁니다.
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TEXT_LINES[3].x}%;
+        top: ${TEXT_LINES[3].y}%;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TEXT_LINES[3].fontSize};
+        color: #2d5a5f;
+        z-index: 150;
+        max-width: ${TEXT_LINES[3].width}%;
+      ">
+        '<span style="font-weight: 600; color: #1e4a4d;">${extras}</span>' ${extrasRo} 이어갑니다.
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TEXT_LINES[4].x}%;
+        top: ${TEXT_LINES[4].y}%;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TEXT_LINES[4].fontSize};
+        color: #2d5a5f;
+        z-index: 150;
+        max-width: ${TEXT_LINES[4].width}%;
+      ">
+        <span style="font-weight: 700; color: #1a3f42;">${instrumentText}</span> ${particle} 함께합니다.
+      </div>
+      
+      <!-- 티켓 정보 - 각 줄별 개별 설정 -->
+      <div style="
+        position: absolute;
+        left: ${TICKET_INFO_LINES[0].x}%;
+        top: ${TICKET_INFO_LINES[0].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TICKET_INFO_LINES[0].fontSize};
+        color: #1a3f42;
+        z-index: 160;
+      ">
+        ${ticketInfo.stageName}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TICKET_INFO_LINES[1].x}%;
+        top: ${TICKET_INFO_LINES[1].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TICKET_INFO_LINES[1].fontSize};
+        color: #1a3f42;
+        z-index: 160;
+      ">
+        ${ticketInfo.dateTime}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TICKET_INFO_LINES[2].x}%;
+        top: ${TICKET_INFO_LINES[2].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TICKET_INFO_LINES[2].fontSize};
+        color: #1a3f42;
+        z-index: 160;
+      ">
+        ${ticketInfo.location}
+      </div>
+      
+      <!-- 오른쪽 티켓 정보 - 90도 회전 -->
+      <div style="
+        position: absolute;
+        left: ${TICKET_INFO_RIGHT_LINES[0].x}%;
+        top: ${TICKET_INFO_RIGHT_LINES[0].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TICKET_INFO_RIGHT_LINES[0].fontSize};
+        color: #1a3f42;
+        z-index: 160;
+        transform: rotate(90deg);
+        transform-origin: left center;
+        white-space: nowrap;
+      ">
+        ${ticketInfo.stageName}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TICKET_INFO_RIGHT_LINES[1].x}%;
+        top: ${TICKET_INFO_RIGHT_LINES[1].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TICKET_INFO_RIGHT_LINES[1].fontSize};
+        color: #1a3f42;
+        z-index: 160;
+        transform: rotate(90deg);
+        transform-origin: left center;
+        white-space: nowrap;
+      ">
+        ${ticketInfo.dateTime}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${TICKET_INFO_RIGHT_LINES[2].x}%;
+        top: ${TICKET_INFO_RIGHT_LINES[2].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${TICKET_INFO_RIGHT_LINES[2].fontSize};
+        color: #1a3f42;
+        z-index: 160;
+        transform: rotate(90deg);
+        transform-origin: left center;
+        white-space: nowrap;
+      ">
+        ${ticketInfo.location}
+      </div>
+      
+      <!-- 오른쪽 티켓 한국어 텍스트 - 각 문장별 개별 설정 (이미지 위에 표시) -->
+      <div style="
+        position: absolute;
+        left: ${KOREAN_TEXT_RIGHT_LINES[0].x}%;
+        top: ${KOREAN_TEXT_RIGHT_LINES[0].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${KOREAN_TEXT_RIGHT_LINES[0].fontSize};
+        color: #2d5a5f;
+        z-index: 250;
+      ">
+        ${place}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${KOREAN_TEXT_RIGHT_LINES[1].x}%;
+        top: ${KOREAN_TEXT_RIGHT_LINES[1].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${KOREAN_TEXT_RIGHT_LINES[1].fontSize};
+        color: #2d5a5f;
+        z-index: 250;
+      ">
+        ${mood}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${KOREAN_TEXT_RIGHT_LINES[2].x}%;
+        top: ${KOREAN_TEXT_RIGHT_LINES[2].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${KOREAN_TEXT_RIGHT_LINES[2].fontSize};
+        color: #2d5a5f;
+        z-index: 250;
+      ">
+        ${flow}
+      </div>
+      
+      <div style="
+        position: absolute;
+        left: ${KOREAN_TEXT_RIGHT_LINES[3].x}%;
+        top: ${KOREAN_TEXT_RIGHT_LINES[3].y}%;
+        text-align: left;
+        font-family: 'Noto Serif KR', serif;
+        font-size: ${KOREAN_TEXT_RIGHT_LINES[3].fontSize};
+        color: #2d5a5f;
+        z-index: 250;
+      ">
+        ${extras}
+      </div>
+    `;
+    
+    return textHTML;
+  }
+  
+  // 🎯 사용자 선택 이미지에 맞춰 자동으로 픽셀 계산해서 딱 붙게 배치하는 함수
+  function autoArrangeImagesWithPixelAccuracy(draggableImages, ticketContent) {
+    console.log('🔄 자동 픽셀 정확 배치 시작');
+    
+    const ticketContentRect = ticketContent.getBoundingClientRect();
+    const startXPixel = ticketContentRect.width * 0.2; // 20% 위치를 픽셀로 계산
+    let currentXPixel = startXPixel; // 픽셀 단위로 누적
+    
+    draggableImages.forEach((img, index) => {
+      console.log(`📦 ${index + 1}번째 이미지 처리:`, img.src.split('/').pop());
+      
+      // 픽셀 단위로 정확한 위치 설정
+      const leftPercent = (currentXPixel / ticketContentRect.width) * 100;
+      img.style.left = leftPercent + '%';
+      img.style.top = '40%';
+      
+      // 🔑 초기 위치를 data 속성으로 저장 (위치 초기화 기능용)
+      img.dataset.initialLeft = leftPercent + '%';
+      img.dataset.initialTop = '40%';
+      
+      console.log(`  위치: ${currentXPixel.toFixed(1)}px (${leftPercent.toFixed(2)}%)`);
+      console.log(`  이미지 크기: ${img.offsetWidth}px × ${img.offsetHeight}px`);
+      
+      // 다음 이미지를 위해 현재 이미지 너비만큼 픽셀로 이동 (간격 0)
+      currentXPixel += img.offsetWidth;
+      
+      // 드래그 기능 적용
+      makeImageDraggable(img);
+    });
+    
+    console.log(`✅ 자동 배치 완료! 총 ${draggableImages.length}개 이미지, 최종 위치: ${currentXPixel.toFixed(1)}px`);
+    return currentXPixel;
+  }
+
+  // 🎯 실제 티켓 이미지 영역 계산 및 드래그 경계 설정
+  function calculateTicketBoundary() {
+    const ticketContent = document.getElementById('ticketContent');
+    const ticketLeft = document.getElementById('ticketLeft');
+    
+    if (!ticketContent || !ticketLeft) {
+      console.warn('티켓 요소를 찾을 수 없어 기본값 사용');
+      return { minLeft: 0, maxLeft: 50, minTop: 0, maxTop: 100 };
+    }
+    
+    const contentRect = ticketContent.getBoundingClientRect();
+    const leftRect = ticketLeft.getBoundingClientRect();
+    
+    // ticketContent 기준으로 실제 ticketLeft 이미지의 위치를 퍼센트로 계산
+    const minLeft = ((leftRect.left - contentRect.left) / contentRect.width) * 100;
+    const maxLeft = ((leftRect.right - contentRect.left) / contentRect.width) * 100;
+    const minTop = ((leftRect.top - contentRect.top) / contentRect.height) * 100;
+    const maxTop = ((leftRect.bottom - contentRect.top) / contentRect.height) * 100;
+    
+    console.log('📐 실제 티켓 경계 계산:', { minLeft, maxLeft, minTop, maxTop });
+    
+    return { minLeft, maxLeft, minTop, maxTop };
+  }
+
+  // 드래그 기능 구현
+  function makeImageDraggable(img) {
+    console.log('🔧 드래그 기능 초기화:', img.src);
+    
+    let isDragging = false;
+    let startX, startY, startLeft, startTop;
+    const ticketContent = document.getElementById('ticketContent');
+    
+    if (!ticketContent) {
+      console.error('❌ ticketContent 요소를 찾을 수 없습니다');
+      return;
+    }
+    
+    // 실제 티켓 경계 계산
+    const DRAG_BOUNDARY = calculateTicketBoundary();
+    
+    // 기존 이벤트 리스너 제거 (중복 방지)
+    img.removeEventListener('mousedown', img._dragMouseDown);
+    document.removeEventListener('mousemove', img._dragMouseMove);
+    document.removeEventListener('mouseup', img._dragMouseUp);
+    
+    img._dragMouseDown = function(e) {
+      console.log('🖱️ 마우스 다운 이벤트 발생');
+      e.preventDefault();
+      e.stopPropagation();
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      
+      // 현재 위치를 픽셀에서 퍼센트로 변환
+      const rect = ticketContent.getBoundingClientRect();
+      const imgRect = img.getBoundingClientRect();
+      
+      startLeft = ((imgRect.left - rect.left) / rect.width) * 100;
+      startTop = ((imgRect.top - rect.top) / rect.height) * 100;
+      
+      img.style.cursor = 'grabbing';
+      console.log('드래그 시작:', startLeft, startTop);
+    };
+    
+    img._dragMouseMove = function(e) {
+      if (!isDragging) return;
+      
+      e.preventDefault();
+      e.stopPropagation();
+      
+      const rect = ticketContent.getBoundingClientRect();
+      const deltaX = e.clientX - startX;
+      const deltaY = e.clientY - startY;
+      
+      // 픽셀을 퍼센트로 변환
+      const deltaXPercent = (deltaX / rect.width) * 100;
+      const deltaYPercent = (deltaY / rect.height) * 100;
+      
+      let newLeft = startLeft + deltaXPercent;
+      let newTop = startTop + deltaYPercent;
+      
+      // 이미지 크기 계산 (퍼센트) - SVG 원본 크기 사용
+      const imgWidthPercent = (img.offsetWidth / rect.width) * 100;
+      const imgHeightPercent = (img.offsetHeight / rect.height) * 100;
+      
+      // 🎯 DRAG_BOUNDARY를 사용한 경계 제한
+      newLeft = Math.max(DRAG_BOUNDARY.minLeft, Math.min(newLeft, DRAG_BOUNDARY.maxLeft - imgWidthPercent));
+      newTop = Math.max(DRAG_BOUNDARY.minTop, Math.min(newTop, DRAG_BOUNDARY.maxTop - imgHeightPercent));
+      
+      img.style.left = newLeft + '%';
+      img.style.top = newTop + '%';
+    };
+    
+    img._dragMouseUp = function(e) {
+      if (isDragging) {
+        isDragging = false;
+        img.style.cursor = 'move';
+        
+        // 최종 위치 로그
+        console.log(`이미지 ${img.dataset.index} 위치: left=${img.style.left}, top=${img.style.top}`);
+      }
+    };
+    
+    // 이벤트 리스너 등록
+    img.addEventListener('mousedown', img._dragMouseDown);
+    document.addEventListener('mousemove', img._dragMouseMove);
+    document.addEventListener('mouseup', img._dragMouseUp);
+    
+    console.log('✅ 드래그 이벤트 리스너 등록 완료');
+  }
+
+  // 사용자 선택에 따른 실제 이미지 표시
+  if (selectedValues.length > 0) {
+    console.log('선택된 값들로 이미지 생성:', selectedValues);
+    
+    let imagesHTML = '';
+    
+    // 사용자 선택 텍스트 추가
+    imagesHTML += generateUserText();
+    
+    selectedValues.forEach((value, index) => {
+      const imageData = KEYWORD_IMAGES[value];
+      if (imageData && index < 7) {  // 최대 7개까지만
+        // 왼쪽/오른쪽 이미지 위치 개별 설정
+        const leftPos = IMAGE_POSITIONS.left[index];
+        const rightPos = IMAGE_POSITIONS.right[index];
+        
+        console.log(`${index + 1}번째 이미지:`, value, '→', imageData);
+        console.log(`  왼쪽 위치: x=${leftPos.x}%, y=${leftPos.y}% (SVG 원본 크기 사용)`);
+        console.log(`  오른쪽 위치: x=${rightPos.x}%, y=${rightPos.y}% (SVG 원본 크기 사용)`);
+        
+        // 특정 악기들(트럼펫, 트럼본, 호른)은 아래로 조정
+        const brassInstruments = ['트럼펫', '트럼본', '호른'];
+        const isBrassInstrument = brassInstruments.includes(value);
+        const topAdjustment = isBrassInstrument ? 5 : 0; // 브라스 악기는 2% 아래로
+        const adjustedTopY = leftPos.y + topAdjustment;
+        
+        // 왼쪽 이미지 (드래그 가능) - SVG 원본 크기 사용, 텍스트 뒤 레이어
+        imagesHTML += `<img src="${imageData.left}" 
+          class="draggable-img"
+          style="position: absolute; left: ${leftPos.x}%; top: ${adjustedTopY}%; height: auto; z-index: 10; display: block; margin: 0; padding: 0; border: 0; outline: 0; vertical-align: baseline; line-height: 0; cursor: move; user-select: none; pointer-events: auto;" 
+          alt="${value}" 
+          draggable="false"
+          data-index="${index}"
+          data-side="left"
+          onerror="console.error('❌ 이미지 로드 실패:', '${imageData.left}'); this.alt='로드실패: ${value}'" />`;
+        
+        // 오른쪽 이미지 (브라스 악기 조정 적용) - SVG 원본 크기 사용, 텍스트 뒤 레이어
+        const rightAdjustedTopY = rightPos.y + topAdjustment;
+        imagesHTML += `<img src="${imageData.right}" style="position: absolute; right: ${rightPos.x}%; top: ${rightAdjustedTopY}%; height: auto; z-index: 10; display: block; margin: 0; padding: 0; border: 0; outline: 0; vertical-align: baseline; line-height: 0;" alt="${value}" onload="console.log('✅ 이미지 로드 성공:', '${imageData.right}')" onerror="console.error('❌ 이미지 로드 실패:', '${imageData.right}'); this.alt='로드실패: ${value}'" />`;
+      } else if (index >= 7) {
+        console.warn(`이미지 ${index + 1}번은 최대 개수(7개)를 초과하여 무시됩니다.`);
+      } else {
+        console.warn('이미지 데이터를 찾을 수 없음:', value);
+      }
+    });
+    
+    if (imagesHTML) {
+      ticketContent.innerHTML = imagesHTML;
+      console.log('✅ 사용자 선택에 따른 이미지 표시 완료');
+      console.log('표시된 이미지 개수:', Math.min(selectedValues.length, 7) * 2);
+      
+      // 드래그 가능한 이미지들에 이벤트 리스너 적용 및 간격 0 배치
+      setTimeout(() => {
+        const draggableImages = ticketContent.querySelectorAll('.draggable-img');
+        console.log('드래그 가능한 이미지 개수:', draggableImages.length);
+        
+        // 사용자 선택 이미지에 맞춰 자동으로 픽셀 계산해서 딱 붙게 배치
+        autoArrangeImagesWithPixelAccuracy(draggableImages, ticketContent);
+        
+        // autoArrangeImagesWithPixelAccuracy 함수가 이미 로그를 출력함
+      }, 500);
+      
+    } else {
+      console.log('표시할 이미지가 없음');
+    }
+  } else {
+    console.log('선택된 항목이 없어서 이미지 표시 안함');
+  }
+
+  // optionally, pre-compose ticket to warm cache (no UI)
+  try { await composeTicketDataURL(); } catch(e){ /* ignore */ }
+})();
+</script>
+</body>
+</html>

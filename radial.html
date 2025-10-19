@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PORTATO — 라디얼 선택</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 로고 -->
+  <div class="logo-container">
+    <img class="logo-base" src="asset/logobase.png" alt="PORTATO 로고 기본" />
+    <img class="logo-top"  src="asset/logotop.png"  alt="PORTATO 로고 상단" />
+  </div>
+
+  <!-- 헤더 배경 -->
+  <header class="header">
+    <img class="header-bg" src="asset/radialheader.png" alt="" aria-hidden="true" />
+  </header>
+
+  <main class="stage">
+    <div class="bg" aria-hidden="true"></div>
+
+    <!-- 진행 표시기 -->
+    <div class="progress-indicator" id="progressIndicator">
+      <div class="progress-dot active" data-step="0"></div>
+      <div class="progress-dot" data-step="1"></div>
+      <div class="progress-dot" data-step="2"></div>
+      <div class="progress-dot" data-step="3"></div>
+      <div class="progress-dot" data-step="4"></div>
+    </div>
+
+    <div class="question">
+      <strong id="question-title" class="q-1">어디에서 음악을 만나고 싶나요?</strong><br />
+      <span id="question-sub" class="q-2">당신의 오늘에 맞는 무대를 고르세요.</span>
+    </div>
+
+    <div class="radial-container" id="radialContainer" role="application" aria-label="라디얼 선택">
+      <!-- base layers -->
+      <img class="radial-img radial-line"   id="img-line"   src="asset/radial/line.svg"       alt="라디얼 라인" />
+      <img class="radial-img radial-plate"  id="img-plate"  src="asset/radial/plate.svg"      alt="라디얼 플레이트" />
+      <img class="radial-img radial-inner"  id="img-inner"  src="asset/radial/innerplate.svg" alt="라디얼 이너플레이트" />
+      <img class="radial-img radial-center" id="img-center" src="asset/radial/center.svg"     alt="라디얼 센터" />
+
+      <!-- hover images (quadrant-specific visual previews) -->
+      <img id="hover-ne" class="hover-img" src="asset/radial/radialhover1.svg" alt="" aria-hidden="true" />
+      <img id="hover-nw" class="hover-img" src="asset/radial/radialhover2.svg" alt="" aria-hidden="true" />
+      <img id="hover-sw" class="hover-img" src="asset/radial/radialhover3.svg" alt="" aria-hidden="true" />
+      <img id="hover-se" class="hover-img" src="asset/radial/radialhover4.svg" alt="" aria-hidden="true" />
+
+      <!-- hover text overlays - 4단계 × 4사분면 = 16개 -->
+      
+      <!-- 1단계: Place (장소) -->
+      <div id="hover-text-ne-step0" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>부드러운 바람과 함께 흔들리는 자리.</p>
+          <p>자연스러운 리듬이 흐릅니다.</p>
+          <p>우리는 편안함과 활력을 동시에</p>
+          <p>느끼는 공간을 추구합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-nw-step0" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>나뭇결 사이 잔향이 길게 머무는 자리.</p>
+          <p>앙상블이 숨처럼 섞입니다.</p>
+          <p>우리는 집중과 여유가 공존하는</p>
+          <p>호흡을 중시합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-se-step0" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>맑은 물소리와 함께 흐르는 자리.</p>
+          <p>순수한 감동이 전해집니다.</p>
+          <p>우리는 깊이와 명료함을</p>
+          <p>하나로 엮어냅니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-sw-step0" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>파도 소리와 함께 울려 퍼지는 자리.</p>
+          <p>끊임없는 움직임이 생명력을 줍니다.</p>
+          <p>우리는 변화와 지속의 조화를</p>
+          <p>음악으로 표현합니다.</p>
+        </div>
+      </div>
+
+      <!-- 2단계: Mood (무드) -->
+      <div id="hover-text-ne-step1" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>정교하고 세밀한 선율의 세계.</p>
+          <p>하나하나의 음표가 완벽한 조화를 이룹니다.</p>
+          <p>우리는 정밀함과 아름다움의</p>
+          <p>완벽한 균형을 추구합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-nw-step1" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>강렬하고 열정적인 감정의 폭발.</p>
+          <p>마음 깊은 곳에서 울려 퍼지는 울림.</p>
+          <p>우리는 진정한 감동과</p>
+          <p>깊은 공감을 전달합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-se-step1" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>몽환적이고 신비로운 음색의 세계.</p>
+          <p>현실과 꿈의 경계를 넘나드는 선율.</p>
+          <p>우리는 상상력과 환상을</p>
+          <p>음악으로 그려냅니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-sw-step1" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>자유롭고 혁신적인 형식의 실험.</p>
+          <p>기존의 틀을 뛰어넘는 새로운 시도.</p>
+          <p>우리는 창의성과 독창성을</p>
+          <p>음악의 언어로 표현합니다.</p>
+        </div>
+      </div>
+
+      <!-- 3단계: Flow (흐름) -->
+      <div id="hover-text-ne-step2" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>편안히 누워 몸을 이완하며 듣는 음악.</p>
+          <p>긴장을 풀고 마음의 평화를 찾습니다.</p>
+          <p>우리는 휴식과 치유의</p>
+          <p>시간을 제공합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-nw-step2" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>자유롭게 앉아 편안한 자세로 즐기는 음악.</p>
+          <p>개인의 취향에 맞는 관람 방식을 선택합니다.</p>
+          <p>우리는 개성과 자유를</p>
+          <p>존중하는 공간을 만듭니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-se-step2" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>좌석에서 몰입하며 집중하는 음악 감상.</p>
+          <p>모든 감각을 음악에 집중시킵니다.</p>
+          <p>우리는 깊이 있는 경험과</p>
+          <p>완전한 몰입을 제공합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-sw-step2" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>가볍게 돌아다니며 다양한 각도에서 즐기는 음악.</p>
+          <p>움직임과 함께 변화하는 음악의 모습.</p>
+          <p>우리는 역동성과 다양성을</p>
+          <p>하나의 경험으로 엮습니다.</p>
+        </div>
+      </div>
+
+      <!-- 4단계: Extras (추가 요소) -->
+      <div id="hover-text-ne-step3" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>연주자와 직접 소통하며 나누는 대화.</p>
+          <p>음악에 대한 깊이 있는 이야기를 나눕니다.</p>
+          <p>우리는 소통과 교감의</p>
+          <p>진정한 의미를 전달합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-nw-step3" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>다과와 함께 즐기는 여유로운 시간.</p>
+          <p>음악과 함께하는 특별한 순간들.</p>
+          <p>우리는 일상의 소중함과</p>
+          <p>여유로운 시간의 가치를 전합니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-se-step3" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>음악을 직접 체험하고 놀 수 있는 공간.</p>
+          <p>참여와 상호작용의 즐거움.</p>
+          <p>우리는 참여와 체험을 통해</p>
+          <p>음악의 새로운 가능성을 엽니다.</p>
+        </div>
+      </div>
+      <div id="hover-text-sw-step3" class="hover-text" style="display: none;">
+        <div class="hover-text-content">
+          <p>불빛과 함께하는 환상적인 마당의 밤.</p>
+          <p>빛과 음악이 만나는 마법적인 순간.</p>
+          <p>우리는 시각과 청각의</p>
+          <p>완벽한 조화를 선사합니다.</p>
+        </div>
+      </div>
+
+      <!-- overlay: JS가 섹터 path를 채웁니다 -->
+      <svg id="overlay" class="overlay" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" aria-hidden="false" role="group" aria-label="공간 선택">
+        <defs>
+          <path id="hit-nw"></path>
+          <path id="hit-ne"></path>
+          <path id="hit-se"></path>
+          <path id="hit-sw"></path>
+        </defs>
+        <g class="hits" aria-label="선택지"></g>
+      </svg>
+
+      <!-- HTML 라벨 (항상 이미지 위, JS가 위치 계산) -->
+      <div class="radial-label" id="label-ne">라벨1</div>
+      <div class="radial-label" id="label-nw">라벨2</div>
+      <div class="radial-label" id="label-se">라벨3</div>
+      <div class="radial-label" id="label-sw">라벨4</div>
+
+      <!-- 중앙 원형 이미지 -->
+      <img class="center-image" id="centerImage" src="asset/forest.png" alt="중앙 이미지" style="display: none;" />
+    </div>
+
+    <!-- 악기 선택 그리드 (5단계에서 표시) -->
+    <div class="instrument-grid" id="instrumentGrid" style="display: none;">
+      <div class="instrument-item" data-instrument="violin">
+        <span class="instrument-text">바이올린</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Vn.svg" alt="바이올린" />
+      </div>
+      <div class="instrument-item" data-instrument="viola">
+        <span class="instrument-text">비올라</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Vla.svg" alt="비올라" />
+      </div>
+      <div class="instrument-item" data-instrument="cello">
+        <span class="instrument-text">첼로</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Vc.svg" alt="첼로" />
+      </div>
+      <div class="instrument-item" data-instrument="bass">
+        <span class="instrument-text">콘트라베이스</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Cb.svg" alt="콘트라베이스" />
+      </div>
+      <div class="instrument-item" data-instrument="clarinet">
+        <span class="instrument-text">클라리넷</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Cl.svg" alt="클라리넷" />
+      </div>
+      <div class="instrument-item" data-instrument="flute">
+        <span class="instrument-text">플룻</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Fl.svg" alt="플룻" />
+      </div>
+      <div class="instrument-item" data-instrument="trumpet">
+        <span class="instrument-text">트럼펫</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Tp.svg" alt="트럼펫" />
+      </div>
+      <div class="instrument-item" data-instrument="trombone">
+        <span class="instrument-text">트럼본</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Trb.svg" alt="트럼본" />
+      </div>
+      <div class="instrument-item" data-instrument="horn">
+        <span class="instrument-text">호른</span>
+        <img class="instrument-icon" src="asset/radial/instrument/Hn.svg" alt="호른" />
+      </div>
+    </div>
+
+    <!-- 악기 호버 이미지들 -->
+    <img id="instrument-hover-violin" class="instrument-hover-img" src="asset/radial/instrument/Vn.svg" alt="바이올린" style="display: none;" />
+    <img id="instrument-hover-viola" class="instrument-hover-img" src="asset/radial/instrument/Vla.svg" alt="비올라" style="display: none;" />
+    <img id="instrument-hover-cello" class="instrument-hover-img" src="asset/radial/instrument/Vc.svg" alt="첼로" style="display: none;" />
+    <img id="instrument-hover-bass" class="instrument-hover-img" src="asset/radial/instrument/Cb.svg" alt="콘트라베이스" style="display: none;" />
+    <img id="instrument-hover-clarinet" class="instrument-hover-img" src="asset/radial/instrument/Cl.svg" alt="클라리넷" style="display: none;" />
+    <img id="instrument-hover-flute" class="instrument-hover-img" src="asset/radial/instrument/Fl.svg" alt="플룻" style="display: none;" />
+    <img id="instrument-hover-trumpet" class="instrument-hover-img" src="asset/radial/instrument/Tp.svg" alt="트럼펫" style="display: none;" />
+    <img id="instrument-hover-trombone" class="instrument-hover-img" src="asset/radial/instrument/Trb.svg" alt="트럼본" style="display: none;" />
+    <img id="instrument-hover-horn" class="instrument-hover-img" src="asset/radial/instrument/Hn.svg" alt="호른" style="display: none;" />
+  </main>
+
+  <!-- 푸터 -->
+  <div class="footer">© 2025 PORTATO</div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
